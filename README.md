@@ -37,6 +37,7 @@ Edit your environment file to configure:
 ```bash
 NODE_ENV=development
 PORT=5500
+DB_URI=mongodb://localhost:27017/cloud-storage
 ```
 
 Refer to `.env.example.local` for all available environment variables and their defaults.
@@ -72,11 +73,23 @@ The application will start on the port specified in your `.env.{NODE_ENV}.local`
 ## Project Structure
 
 ```
-├── app.js              # Main application file
+├── app.js                      # Main application file
 ├── configs/
-│   └── env.config.js   # Environment configuration
-├── package.json        # Project dependencies
-└── README.md           # This file
+│   └── env.config.js          # Environment configuration
+├── database/
+│   └── mongodb.database.js    # MongoDB connection
+├── middlewares/
+│   ├── auth.middleware.js     # API key authentication
+│   └── error.middleware.js    # Error handling
+├── models/
+│   ├── user.model.js          # User schema
+│   ├── file.model.js          # File schema
+│   └── session.model.js       # Session schema
+├── routes/
+│   ├── user.route.js          # User endpoints
+│   └── file.route.js          # File endpoints
+├── package.json               # Project dependencies
+└── README.md                  # This file
 ```
 
 ## Scripts
