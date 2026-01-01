@@ -34,11 +34,10 @@ const userSchema = new mongoose.Schema({
 });
 
 // Auto-generate API key before saving a new user
-userSchema.pre('save', function(next) {
+userSchema.pre('save', function() {
     if (!this.api_key) {
         this.api_key = crypto.randomBytes(32).toString('hex');
     }
-    next();
 });
 
 const User = mongoose.model('User', userSchema);

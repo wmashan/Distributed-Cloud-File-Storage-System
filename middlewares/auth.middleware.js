@@ -1,4 +1,4 @@
-import User from "../models/user.model";
+import User from "../models/user.model.js";
 
 export const authenticateAPI = async (req, res, next) => {
     const apiKey = req.headers['x-api-key'];
