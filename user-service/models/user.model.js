@@ -1,24 +1,26 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
-import crypto from "crypto";
 
 const userSchema = new mongoose.Schema(
   {
-    user_id: {
+    uid: {
       type: String,
       default: uuidv4,
       unique: true,
+      sparse: true,
+      index: true,
     },
     username: {
       type: String,
       required: true,
       unique: true,
+      sparse: true,
       trim: true,
-    },
-    api_key: {
-      type: String,
-      unique: true,
       index: true,
+    },
+    password: {
+      type: String,
+      required: true,
     },
     role: {
       type: String,
@@ -35,13 +37,6 @@ const userSchema = new mongoose.Schema(
     timestamps: { createdAt: "created_at", updatedAt: "updated_at" },
   }
 );
-
-// Auto-generate API key before saving a new user
-userSchema.pre("save", function () {
-  if (!this.api_key) {
-    this.api_key = crypto.randomBytes(32).toString("hex");
-  }
-});
 
 const User = mongoose.model("User", userSchema);
 export default User;
