@@ -38,5 +38,49 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-const User = mongoose.model("User", userSchema);
-export default User;
+export const UsersPrimary = mongoose.model(
+  "UsersPrimary",
+  userSchema,
+  "users_primary"
+);
+
+export const UsersBackup = mongoose.model(
+  "UsersBackup",
+  userSchema,
+  "users_backup"
+);
+
+export const findUser = async (query) => {
+  let user = await UsersPrimary.findOne(query);
+  if (!user) {
+    user = await UsersBackup.findOne(query);
+  }
+  return user;
+};
+
+export const mirrorUserToBackup = async (userDoc) => {
+  try {
+    const payload = userDoc.toObject ? userDoc.toObject() : userDoc;
+    delete payload._id;
+    await UsersBackup.updateOne({ uid: payload.uid }, payload, {
+      upsert: true,
+    });
+  } catch (error) {
+    if (error.code !== 11000) {
+      console.error("[User-Service] Backup mirror failed", error);
+    }
+  }
+};
+
+export const upsertUserEverywhere = async (uid, updateData) => {
+  const updated = await UsersPrimary.findOneAndUpdate(
+    { uid },
+    updateData,
+    { new: true, upsert: true }
+  );
+
+  await mirrorUserToBackup(updated);
+  return updated;
+};
+
+export default UsersPrimary;

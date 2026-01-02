@@ -1,4 +1,10 @@
-import File from "../models/file.model.js";
+import FilesPrimary, {
+  FilesBackup,
+  findFileById,
+  findFileByHash,
+  mirrorFileToBackup,
+  deleteFileEverywhere,
+} from "../models/file.model.js";
 import AccessLog from "../models/accessLog.model.js";
 
 /**
@@ -6,19 +12,19 @@ import AccessLog from "../models/accessLog.model.js";
  */
 export const uploadFile = async (req, res, next) => {
   try {
-    const { filename, file_hash, size } = req.body;
+    const { filename, file_hash, size, storage_path } = req.body;
     const uploader_uid = req.user.uid;
 
     // Validation
-    if (!filename || !file_hash || !size) {
+    if (!filename || !file_hash || !size || !storage_path) {
       return res.status(400).json({
         success: false,
         error: "Missing required fields",
       });
     }
 
-    // Check if file already exists (by hash)
-    const existingFile = await File.findOne({ file_hash });
+    // Check if file already exists (by hash) across primary/backup
+    const existingFile = await findFileByHash(file_hash);
     if (existingFile) {
       return res.status(409).json({
         success: false,
@@ -26,12 +32,15 @@ export const uploadFile = async (req, res, next) => {
       });
     }
 
-    const newFile = await File.create({
+    const newFile = await FilesPrimary.create({
       uploader_uid,
       filename,
       file_hash,
       size,
+      storage_path,
     });
+
+    await mirrorFileToBackup(newFile);
 
     res.status(201).json({
       success: true,
@@ -40,6 +49,7 @@ export const uploadFile = async (req, res, next) => {
         file_id: newFile.file_id,
         filename: newFile.filename,
         size: newFile.size,
+        storage_path: newFile.storage_path,
         created_at: newFile.created_at,
         expires_at: newFile.expires_at,
       },
@@ -57,7 +67,7 @@ export const getFile = async (req, res, next) => {
     const { file_id } = req.params;
     const currentUser = req.user;
 
-    const file = await File.findOne({ file_id });
+    const file = await findFileById(file_id);
     if (!file) {
       return res.status(404).json({
         success: false,
@@ -87,6 +97,7 @@ export const getFile = async (req, res, next) => {
         file_id: file.file_id,
         filename: file.filename,
         size: file.size,
+        storage_path: file.storage_path,
         created_at: file.created_at,
         expires_at: file.expires_at,
       },
@@ -104,7 +115,7 @@ export const deleteFile = async (req, res, next) => {
     const { file_id } = req.params;
     const uploader_uid = req.user.uid;
 
-    const file = await File.findOne({ file_id });
+    const file = await findFileById(file_id);
     if (!file) {
       return res.status(404).json({
         success: false,
@@ -119,7 +130,7 @@ export const deleteFile = async (req, res, next) => {
       });
     }
 
-    await File.deleteOne({ file_id });
+    await deleteFileEverywhere(file_id);
 
     // Also delete access logs for this file
     await AccessLog.deleteMany({ file_id });
@@ -140,9 +151,23 @@ export const getUserFiles = async (req, res, next) => {
   try {
     const uploader_uid = req.user.uid;
 
-    const files = await File.find({ uploader_uid }).select(
-      "file_id filename size created_at expires_at"
+    const primaryFiles = await FilesPrimary.find({ uploader_uid }).select(
+      "file_id filename size storage_path created_at expires_at"
     );
+
+    const backupFiles = await FilesBackup.find({ uploader_uid }).select(
+      "file_id filename size storage_path created_at expires_at"
+    );
+
+    const deduped = new Map();
+    primaryFiles.forEach((f) => deduped.set(f.file_id, f));
+    backupFiles.forEach((f) => {
+      if (!deduped.has(f.file_id)) {
+        deduped.set(f.file_id, f);
+      }
+    });
+
+    const files = Array.from(deduped.values());
 
     res.status(200).json({
       success: true,

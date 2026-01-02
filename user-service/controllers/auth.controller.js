@@ -1,4 +1,7 @@
-import User from "../models/user.model.js";
+import UsersPrimary, {
+  findUser,
+  mirrorUserToBackup,
+} from "../models/user.model.js";
 import { hashPassword, comparePassword } from "../utils/password.util.js";
 import { generateToken, verifyToken } from "../utils/jwt.util.js";
 
@@ -23,7 +26,7 @@ export const register = async (req, res, next) => {
       });
     }
 
-    const existingUser = await User.findOne({ username });
+    const existingUser = await findUser({ username });
     if (existingUser) {
       return res.status(409).json({
         success: false,
@@ -32,10 +35,12 @@ export const register = async (req, res, next) => {
     }
 
     const hashedPassword = await hashPassword(password);
-    const newUser = await User.create({
+    const newUser = await UsersPrimary.create({
       username,
       password: hashedPassword,
     });
+
+    await mirrorUserToBackup(newUser);
 
     const token = generateToken(newUser);
 
@@ -68,7 +73,7 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ username });
+    const user = await findUser({ username });
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -130,7 +135,7 @@ export const verify = async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ uid: decoded.uid });
+    const user = await findUser({ uid: decoded.uid });
     if (!user || user.account_status === "suspended") {
       return res.status(403).json({
         success: false,
@@ -158,7 +163,7 @@ export const validateUserExists = async (req, res, next) => {
   try {
     const { uid } = req.params;
 
-    const user = await User.findOne({ uid });
+    const user = await findUser({ uid });
     if (!user || user.account_status === "suspended") {
       return res.status(404).json({
         success: false,

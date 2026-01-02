@@ -1,4 +1,7 @@
-import User from "../models/user.model.js";
+import UsersPrimary, {
+  findUser,
+  upsertUserEverywhere,
+} from "../models/user.model.js";
 import { verifyToken } from "../utils/jwt.util.js";
 
 /**
@@ -8,7 +11,7 @@ export const getUserProfile = async (req, res, next) => {
   try {
     const { uid } = req.params;
 
-    const user = await User.findOne({ uid });
+    const user = await findUser({ uid });
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -58,8 +61,8 @@ export const updateUserProfile = async (req, res, next) => {
     const updateData = {};
 
     if (username) {
-      const existingUser = await User.findOne({ username, uid: { $ne: uid } });
-      if (existingUser) {
+      const existingUser = await findUser({ username });
+      if (existingUser && existingUser.uid !== uid) {
         return res.status(409).json({
           success: false,
           error: "Username already taken",
@@ -68,11 +71,7 @@ export const updateUserProfile = async (req, res, next) => {
       updateData.username = username;
     }
 
-    const updatedUser = await User.findOneAndUpdate(
-      { uid },
-      updateData,
-      { new: true }
-    );
+    const updatedUser = await upsertUserEverywhere(uid, updateData);
 
     res.status(200).json({
       success: true,

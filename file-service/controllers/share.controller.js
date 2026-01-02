@@ -1,4 +1,4 @@
-import File from "../models/file.model.js";
+import { findFileById, findFileByShareUrl, mirrorFileToBackup } from "../models/file.model.js";
 import AccessLog from "../models/accessLog.model.js";
 import { generateShareToken } from "../utils/share.util.js";
 
@@ -10,7 +10,7 @@ export const generateShareUrl = async (req, res, next) => {
     const { file_id } = req.params;
     const uploader_uid = req.user.uid;
 
-    const file = await File.findOne({ file_id });
+    const file = await findFileById(file_id);
     if (!file) {
       return res.status(404).json({
         success: false,
@@ -30,6 +30,7 @@ export const generateShareUrl = async (req, res, next) => {
       const shareToken = generateShareToken();
       file.share_url = shareToken;
       await file.save();
+      await mirrorFileToBackup(file);
     }
 
     // Log share generation
@@ -58,7 +59,7 @@ export const disableSharing = async (req, res, next) => {
     const { file_id } = req.params;
     const uploader_uid = req.user.uid;
 
-    const file = await File.findOne({ file_id });
+    const file = await findFileById(file_id);
     if (!file) {
       return res.status(404).json({
         success: false,
@@ -75,6 +76,7 @@ export const disableSharing = async (req, res, next) => {
 
     file.share_url = null;
     await file.save();
+    await mirrorFileToBackup(file);
 
     res.status(200).json({
       success: true,
@@ -94,7 +96,7 @@ export const getSharedFile = async (req, res, next) => {
     const clientIp = req.ip || req.connection.remoteAddress;
     const userAgent = req.headers["user-agent"];
 
-    const file = await File.findOne({ share_url });
+    const file = await findFileByShareUrl(share_url);
     if (!file) {
       return res.status(404).json({
         success: false,
@@ -117,6 +119,7 @@ export const getSharedFile = async (req, res, next) => {
         file_id: file.file_id,
         filename: file.filename,
         size: file.size,
+        storage_path: file.storage_path,
         created_at: file.created_at,
         expires_at: file.expires_at,
       },
