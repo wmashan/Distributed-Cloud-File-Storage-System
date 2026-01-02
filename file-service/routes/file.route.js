@@ -1,5 +1,5 @@
 import express from "express";
-import { authenticateUser } from "../middlewares/auth.middleware.js";
+import { authenticateUser, optionalAuth } from "../middlewares/auth.middleware.js";
 import {
   uploadFile,
   getFile,
@@ -10,16 +10,16 @@ import {
 const fileRouter = express.Router();
 
 /**
+ * GET /api/file/user/files
+ * Get all files for authenticated user
+ */
+fileRouter.get("/user/files", authenticateUser, getUserFiles);
+
+/**
  * POST /api/file
  * Upload file metadata (requires authentication)
  */
 fileRouter.post("/", authenticateUser, uploadFile);
-
-/**
- * GET /api/file/:file_id
- * Get file metadata (owner or shared)
- */
-fileRouter.get("/:file_id", getFile);
 
 /**
  * DELETE /api/file/:file_id
@@ -28,9 +28,9 @@ fileRouter.get("/:file_id", getFile);
 fileRouter.delete("/:file_id", authenticateUser, deleteFile);
 
 /**
- * GET /api/file/user/files
- * Get all files for authenticated user
+ * GET /api/file/:file_id
+ * Get file metadata (owner or shared)
  */
-fileRouter.get("/user/files", authenticateUser, getUserFiles);
+fileRouter.get("/:file_id", optionalAuth, getFile);
 
 export default fileRouter;

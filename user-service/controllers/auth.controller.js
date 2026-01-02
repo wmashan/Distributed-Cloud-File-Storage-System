@@ -10,7 +10,7 @@ import { generateToken, verifyToken } from "../utils/jwt.util.js";
  */
 export const register = async (req, res, next) => {
   try {
-    const { username, password } = req.body;
+    const { username, password, role } = req.body;
 
     if (!username || !password) {
       return res.status(400).json({
@@ -38,6 +38,7 @@ export const register = async (req, res, next) => {
     const newUser = await UsersPrimary.create({
       username,
       password: hashedPassword,
+      role: role && ["Admin", "User"].includes(role) ? role : "User",
     });
 
     await mirrorUserToBackup(newUser);

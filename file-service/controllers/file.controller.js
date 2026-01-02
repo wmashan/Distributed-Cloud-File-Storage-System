@@ -75,9 +75,12 @@ export const getFile = async (req, res, next) => {
       });
     }
 
-    // Check ownership
+    // Allow access if owner; otherwise require matching share_url token
     const isOwner = file.uploader_uid === currentUser?.uid;
-    if (!isOwner) {
+    const providedShareUrl = req.query?.share_url;
+    const hasValidShare = !isOwner && providedShareUrl && providedShareUrl === file.share_url;
+
+    if (!isOwner && !hasValidShare) {
       return res.status(403).json({
         success: false,
         error: "Access denied",
@@ -87,8 +90,8 @@ export const getFile = async (req, res, next) => {
     // Log access
     await AccessLog.create({
       file_id: file.file_id,
-      accessed_by_uid: currentUser?.uid || "Guest",
-      access_type: "preview",
+      accessed_by_uid: isOwner ? currentUser?.uid || "Owner" : "Guest",
+      access_type: isOwner ? "preview" : "download",
     });
 
     res.status(200).json({
