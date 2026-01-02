@@ -1,17 +1,16 @@
 import File from "../models/file.model.js";
 import AccessLog from "../models/accessLog.model.js";
-import { getExpirationTime } from "../utils/ttl.util.js";
 
 /**
  * Upload file metadata
  */
 export const uploadFile = async (req, res, next) => {
   try {
-    const { filename, file_hash, size, region, storage_path } = req.body;
+    const { filename, file_hash, size } = req.body;
     const uploader_uid = req.user.uid;
 
     // Validation
-    if (!filename || !file_hash || !size || !region || !storage_path) {
+    if (!filename || !file_hash || !size) {
       return res.status(400).json({
         success: false,
         error: "Missing required fields",
@@ -32,9 +31,6 @@ export const uploadFile = async (req, res, next) => {
       filename,
       file_hash,
       size,
-      region,
-      storage_path,
-      expiration_time: getExpirationTime(),
     });
 
     res.status(201).json({
@@ -44,9 +40,8 @@ export const uploadFile = async (req, res, next) => {
         file_id: newFile.file_id,
         filename: newFile.filename,
         size: newFile.size,
-        created_date: newFile.created_date,
-        expiration_time: newFile.expiration_time,
-        status: newFile.status,
+        created_at: newFile.created_at,
+        expires_at: newFile.expires_at,
       },
     });
   } catch (error) {
@@ -70,16 +65,9 @@ export const getFile = async (req, res, next) => {
       });
     }
 
-    if (file.status === "Expired") {
-      return res.status(410).json({
-        success: false,
-        error: "File has expired",
-      });
-    }
-
-    // Check ownership or share access
+    // Check ownership
     const isOwner = file.uploader_uid === currentUser?.uid;
-    if (!isOwner && !file.share_enabled) {
+    if (!isOwner) {
       return res.status(403).json({
         success: false,
         error: "Access denied",
@@ -99,11 +87,8 @@ export const getFile = async (req, res, next) => {
         file_id: file.file_id,
         filename: file.filename,
         size: file.size,
-        region: file.region,
-        created_date: file.created_date,
-        expiration_time: file.expiration_time,
-        status: file.status,
-        share_enabled: file.share_enabled,
+        created_at: file.created_at,
+        expires_at: file.expires_at,
       },
     });
   } catch (error) {
@@ -156,7 +141,7 @@ export const getUserFiles = async (req, res, next) => {
     const uploader_uid = req.user.uid;
 
     const files = await File.find({ uploader_uid }).select(
-      "file_id filename size created_date expiration_time status"
+      "file_id filename size created_at expires_at"
     );
 
     res.status(200).json({

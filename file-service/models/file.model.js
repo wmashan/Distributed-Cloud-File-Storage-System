@@ -1,93 +1,61 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 
-const fileSchema = new mongoose.Schema(
-  {
-    file_id: {
-      type: String,
-      default: uuidv4,
-      unique: true,
-      sparse: true,
-      index: true,
-    },
-    uploader_uid: {
-      type: String,
-      required: true,
-      index: true,
-    },
-    filename: {
-      type: String,
-      required: true,
-    },
-    file_hash: {
-      type: String,
-      required: true,
-      unique: true,
-      sparse: true,
-      index: true,
-    },
-    size: {
-      type: Number,
-      required: true,
-    },
-    region: {
-      type: String,
-      required: true,
-    },
-    storage_path: {
-      type: String,
-      required: true,
-    },
-    share_url: {
-      type: String,
-      unique: true,
-      sparse: true,
-      index: true,
-    },
-    share_enabled: {
-      type: Boolean,
-      default: false,
-    },
-    max_download_count: {
-      type: Number,
-      default: null,
-    },
-    current_download_count: {
-      type: Number,
-      default: 0,
-    },
-    created_date: {
-      type: Date,
-      default: Date.now,
-      index: true,
-    },
-    expiration_time: {
-      type: Date,
-      required: true,
-      index: true,
-    },
-    status: {
-      type: String,
-      enum: ["Available", "Marked for Deletion", "Expired"],
-      default: "Available",
-    },
+const fileSchema = new mongoose.Schema({
+  // Unique ID for the file (Distributed System Primary Key)
+  file_id: {
+    type: String,
+    default: uuidv4,
+    unique: true,
+    index: true,
   },
-  {
-    timestamps: { createdAt: "upload_timestamp", updatedAt: "updated_at" },
+  // Reference to the User Service UID
+  uploader_uid: {
+    type: String,
+    required: true,
+    index: true,
+  },
+  filename: {
+    type: String,
+    required: true,
+  },
+  // Used for deduplication (Idempotency)
+  file_hash: {
+    type: String,
+    required: true,
+    unique: true,
+  },
+  size: {
+    type: Number,
+    required: true,
+  },
+  // The URL generated for sharing
+  share_url: {
+    type: String,
+    unique: true,
+    sparse: true, 
+  },
+  // Your requirement: Default 48-hour expiration
+  created_at: {
+    type: Date,
+    default: Date.now,
+  },
+  // Required for the TTL logic
+  expires_at: {
+    type: Date,
+    required: true,
+    index: { expires: 0 } // MongoDB automatically deletes the doc at this timestamp
   }
-);
+});
 
-// Pre-save hook to set expiration_time
-fileSchema.pre("save", function (next) {
-  if (!this.expiration_time) {
-    const expiryHours = parseInt(process.env.FILE_EXPIRY_HOURS) || 48;
-    this.expiration_time = new Date(Date.now() + expiryHours * 60 * 60 * 1000);
+// Logic to ensure the 48-hour default is always set if not provided
+fileSchema.pre("validate", function (next) {
+  if (!this.expires_at) {
+    const defaultExpiry = 48 * 60 * 60 * 1000; // 48 Hours
+    this.expires_at = new Date(Date.now() + defaultExpiry);
   }
   next();
 });
-
-// TTL Index - Auto-deletes documents when expiration_time is reached
-fileSchema.index({ expiration_time: 1 }, { expireAfterSeconds: 0 });
 
 const File = mongoose.model("File", fileSchema);
 export default File;

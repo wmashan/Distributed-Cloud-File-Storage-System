@@ -1,0 +1,338 @@
+{
+  "version": "1",
+  "name": "Distributed Cloud File Storage",
+  "type": "collection",
+  "items": [
+    {
+      "type": "folder",
+      "name": "User Service",
+      "items": [
+        {
+          "type": "http-request",
+          "name": "Health Check",
+          "method": "GET",
+          "url": "http://localhost:3001/api/health",
+          "headers": [],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Service should be UP', function() {\n  expect(res.body.status).to.equal('UP');\n});\n\ntest('Database should be connected', function() {\n  expect(res.body.database).to.equal('connected');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Root Info",
+          "method": "GET",
+          "url": "http://localhost:3001/",
+          "headers": [],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Service should have endpoints', function() {\n  expect(res.body.endpoints).to.be.an('object');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Register User",
+          "method": "POST",
+          "url": "http://localhost:3001/api/auth/register",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "json",
+            "json": "{\n  \"username\": \"testuser\",\n  \"email\": \"testuser@example.com\",\n  \"password\": \"Test@123456\"\n}"
+          },
+          "tests": "test('Status should be 201', function() {\n  expect(res.status).to.equal(201);\n});\n\ntest('Should return user data', function() {\n  expect(res.body.user).to.be.an('object');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Login User",
+          "method": "POST",
+          "url": "http://localhost:3001/api/auth/login",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "json",
+            "json": "{\n  \"email\": \"testuser@example.com\",\n  \"password\": \"Test@123456\"\n}"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Should return token', function() {\n  expect(res.body.token).to.be.a('string');\n});\n\n// Save token for other requests\nif (res.body.token) {\n  bru.setEnvVar('authToken', res.body.token);\n}"
+        },
+        {
+          "type": "http-request",
+          "name": "Verify Token",
+          "method": "POST",
+          "url": "http://localhost:3001/api/auth/verify",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "json",
+            "json": "{\n  \"token\": \"{{authToken}}\"\n}"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Token should be valid', function() {\n  expect(res.body.valid).to.equal(true);\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Get User Profile",
+          "method": "GET",
+          "url": "http://localhost:3001/api/user/profile",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{authToken}}",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Should return user profile', function() {\n  expect(res.body.user).to.be.an('object');\n});"
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "name": "File Service",
+      "items": [
+        {
+          "type": "http-request",
+          "name": "Health Check",
+          "method": "GET",
+          "url": "http://localhost:3002/api/health",
+          "headers": [],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Service should be UP', function() {\n  expect(res.body.status).to.equal('UP');\n});\n\ntest('Database should be connected', function() {\n  expect(res.body.database).to.equal('connected');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Root Info",
+          "method": "GET",
+          "url": "http://localhost:3002/",
+          "headers": [],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Service should have endpoints', function() {\n  expect(res.body.endpoints).to.be.an('object');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Upload File Metadata",
+          "method": "POST",
+          "url": "http://localhost:3002/api/file",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{authToken}}",
+              "enabled": true
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "json",
+            "json": "{\n  \"name\": \"test-document.pdf\",\n  \"size\": 1024000,\n  \"mimeType\": \"application/pdf\",\n  \"ipfsHash\": \"QmTest123456789\",\n  \"isPublic\": false\n}"
+          },
+          "tests": "test('Status should be 201', function() {\n  expect(res.status).to.equal(201);\n});\n\ntest('Should return file data', function() {\n  expect(res.body.file).to.be.an('object');\n});\n\n// Save file ID for other requests\nif (res.body.file && res.body.file.file_id) {\n  bru.setEnvVar('fileId', res.body.file.file_id);\n}"
+        },
+        {
+          "type": "http-request",
+          "name": "Get User Files",
+          "method": "GET",
+          "url": "http://localhost:3002/api/file",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{authToken}}",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Should return files array', function() {\n  expect(res.body.files).to.be.an('array');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Get File by ID",
+          "method": "GET",
+          "url": "http://localhost:3002/api/file/{{fileId}}",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{authToken}}",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Should return file data', function() {\n  expect(res.body.file).to.be.an('object');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Create Share Link",
+          "method": "POST",
+          "url": "http://localhost:3002/api/share",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{authToken}}",
+              "enabled": true
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "json",
+            "json": "{\n  \"file_id\": \"{{fileId}}\",\n  \"expiry_hours\": 24\n}"
+          },
+          "tests": "test('Status should be 201', function() {\n  expect(res.status).to.equal(201);\n});\n\ntest('Should return share token', function() {\n  expect(res.body.share_token).to.be.a('string');\n});\n\n// Save share token\nif (res.body.share_token) {\n  bru.setEnvVar('shareToken', res.body.share_token);\n}"
+        },
+        {
+          "type": "http-request",
+          "name": "Access Shared File",
+          "method": "GET",
+          "url": "http://localhost:3002/api/share/{{shareToken}}",
+          "headers": [],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Should return file data', function() {\n  expect(res.body.file).to.be.an('object');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Get Access Logs",
+          "method": "GET",
+          "url": "http://localhost:3002/api/access-logs/{{fileId}}",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{authToken}}",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Should return logs array', function() {\n  expect(res.body.logs).to.be.an('array');\n});"
+        },
+        {
+          "type": "http-request",
+          "name": "Delete File",
+          "method": "DELETE",
+          "url": "http://localhost:3002/api/file/{{fileId}}",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{authToken}}",
+              "enabled": true
+            }
+          ],
+          "body": {
+            "type": "none"
+          },
+          "tests": "test('Status should be 200', function() {\n  expect(res.status).to.equal(200);\n});\n\ntest('Should confirm deletion', function() {\n  expect(res.body.message).to.be.a('string');\n});"
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "name": "System Health Checks",
+      "items": [
+        {
+          "type": "http-request",
+          "name": "All Services Status",
+          "method": "GET",
+          "url": "http://localhost:3001/api/health",
+          "headers": [],
+          "body": {
+            "type": "none"
+          },
+          "tests": "// Check User Service\ntest('User Service should be UP', function() {\n  expect(res.status).to.equal(200);\n  expect(res.body.status).to.equal('UP');\n});\n\n// Note: This is just checking user service\n// Run File Service health check separately"
+        }
+      ]
+    }
+  ],
+  "environments": [
+    {
+      "name": "Development",
+      "variables": [
+        {
+          "name": "userServiceUrl",
+          "value": "http://localhost:3001",
+          "enabled": true
+        },
+        {
+          "name": "fileServiceUrl",
+          "value": "http://localhost:3002",
+          "enabled": true
+        },
+        {
+          "name": "authToken",
+          "value": "",
+          "enabled": true
+        },
+        {
+          "name": "fileId",
+          "value": "",
+          "enabled": true
+        },
+        {
+          "name": "shareToken",
+          "value": "",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Production",
+      "variables": [
+        {
+          "name": "userServiceUrl",
+          "value": "https://user-service.yourdomain.com",
+          "enabled": true
+        },
+        {
+          "name": "fileServiceUrl",
+          "value": "https://file-service.yourdomain.com",
+          "enabled": true
+        },
+        {
+          "name": "authToken",
+          "value": "",
+          "enabled": true
+        },
+        {
+          "name": "fileId",
+          "value": "",
+          "enabled": true
+        },
+        {
+          "name": "shareToken",
+          "value": "",
+          "enabled": true
+        }
+      ]
+    }
+  ]
+}

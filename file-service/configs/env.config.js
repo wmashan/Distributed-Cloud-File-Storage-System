@@ -12,7 +12,10 @@ export const {
   FILE_EXPIRY_HOURS,
   USER_SERVICE_TIMEOUT,
   USER_SERVICE_RETRY_ATTEMPTS,
+  NODE_ENV,
 } = process.env;
+
+export const PORT = FILE_SERVICE_PORT;
 
 if (!FILE_SERVICE_DB_URI) {
   throw new Error("FILE_SERVICE_DB_URI is not defined in environment variables");

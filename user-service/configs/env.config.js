@@ -9,7 +9,10 @@ export const {
   JWT_SECRET,
   JWT_EXPIRY,
   BCRYPT_ROUNDS,
+  NODE_ENV,
 } = process.env;
+
+export const PORT = USER_SERVICE_PORT;
 
 if (!USER_SERVICE_DB_URI) {
   throw new Error("USER_SERVICE_DB_URI is not defined in environment variables");
