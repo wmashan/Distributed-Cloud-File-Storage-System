@@ -1,83 +1,45 @@
-# Distributed Cloud File Storage System - Microservices Architecture
+# Distributed Cloud File Storage System
 
-A scalable, distributed cloud-based file storage solution split into independent microservices with dedicated databases, JWT authentication, and advanced access control.
-
-## Architecture Overview
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                      Client Applications                         │
-└────────────────┬────────────────────────────────┬────────────────┘
-                 │                                 │
-      ┌──────────▼────────────┐      ┌────────────▼──────────────┐
-      │   User-Service        │      │   File-Service            │
-      │   (Port 5500)         │      │   (Port 5501)             │
-      │                       │      │                           │
-      │  ├─ /api/auth/*       │      │  ├─ /api/file/*           │
-      │  ├─ /api/user/*       │      │  ├─ /api/share/*          │
-      │  └─ /api/health       │      │  ├─ /api/access-logs/*    │
-      │                       │      │  └─ /api/health           │
-      └──────────┬────────────┘      └────────────┬──────────────┘
-                 │                                 │
-      ┌──────────▼────────────┐      ┌────────────▼──────────────┐
-      │  User-Service DB      │      │  File-Service DB          │
-      │  (RS0 Replica Set)    │      │  (RS1 Replica Set)        │
-      │  Port 27017           │      │  Port 27018               │
-      │  Database:            │      │  Database:                │
-      │  - users              │      │  - files (TTL: 48h)       │
-      │  - (isolated)         │      │  - accessLogs (TTL: 90d)  │
-      └───────────────────────┘      └───────────────────────────┘
-```
+Two microservices: **User-Service** (auth, profiles, roles) and **File-Service** (file metadata, sharing, access logs). JWT-secured, MongoDB-backed, with TTL cleanup for files and logs.
 
 ## Services
 
 ### User-Service
-**Responsibilities:**
-- User registration with password hashing (bcrypt)
-- User authentication with JWT token generation
-- Token verification for inter-service communication
-- User profile management
-- Role-based access control (Admin/User)
-- User account status management
+- Signup/login with bcrypt + JWT
+- Role-based access (Admin/User)
+- Token verification for File-Service
+- Profile read/update
 
-**Endpoints:**
-- `POST /api/auth/register` - Register new user
-- `POST /api/auth/login` - User login, returns JWT
-- `POST /api/auth/verify` - Verify JWT token
-- `GET /api/auth/validate/:uid` - Validate user exists (inter-service)
-- `GET /api/user/:uid` - Get user profile
-- `PUT /api/user/:uid` - Update user profile
-- `GET /api/health` - Service health check
+Endpoints:
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/verify`
+- `GET /api/auth/validate/:uid`
+- `GET /api/user/:uid`
+- `PUT /api/user/:uid`
+- `GET /api/health`
 
-**Database:** `cloud-storage-user`
-- Collection: `users` (uid, username, password-hashed, role, account_status)
-
----
+Database: `users` collection.
 
 ### File-Service
-**Responsibilities:**
-- File metadata management
-- File sharing with public share URLs
-- 48-hour TTL (Time-To-Live) automatic deletion
-- Access logging and audit trails
-- Public file access without authentication
-- Download count tracking
+- File metadata with 48h TTL
+- Share URLs (public access)
+- Access logs (90d TTL)
+- Admin-only access log views
 
-**Endpoints:**
-- `POST /api/file` - Upload file metadata (authenticated)
-- `GET /api/file/:file_id` - Get file metadata
-- `DELETE /api/file/:file_id` - Delete file (owner only)
-- `GET /api/file/user/files` - List user's files
-- `POST /api/share/:file_id` - Generate share URL (owner only)
-- `DELETE /api/share/:file_id` - Disable sharing (owner only)
-- `GET /api/share/:share_url` - Access shared file publicly
-- `GET /api/access-logs` - Get access logs (admin only)
-- `GET /api/access-logs/stats` - Access statistics (admin only)
-- `GET /api/health` - Service health check
+Endpoints (current behavior):
+- `POST /api/file` (auth) – create metadata
+- `GET /api/file/:file_id` – owner (JWT) or shared access if share_url exists
+- `DELETE /api/file/:file_id` (auth owner)
+- `GET /api/file/user/files` (auth)
+- `POST /api/share/:file_id` (auth) – returns `share_url`
+- `GET /api/share/:file_id` – public access by file_id when a share_url is set
+- `DELETE /api/share/:file_id` (auth) – disable sharing
+- `GET /api/access-logs` (admin)
+- `GET /api/access-logs/stats` (admin)
+- `GET /api/health`
 
-**Database:** `cloud-storage-file`
-- Collection: `files` (file_id, uploader_uid, share_url, TTL: 48 hours)
-- Collection: `accessLogs` (file_id, accessed_by_uid, ip_address, TTL: 90 days)
+Database: `files` (TTL 48h), `accessLogs` (TTL 90d).
 
 ---
 
