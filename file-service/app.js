@@ -6,6 +6,7 @@ import fileRouter from "./routes/file.route.js";
 import shareRouter from "./routes/share.route.js";
 import accessRouter from "./routes/access.route.js";
 import mongoose from "mongoose";
+import { initStorage } from "./services/storage.service.js";
 
 const app = express();
 
@@ -58,6 +59,7 @@ const PORT_NUM = parseInt(process.env.FILE_SERVICE_PORT) || PORT || 5501;
 
 app.listen(PORT_NUM, async () => {
   console.log(`[File-Service] Server is running on port ${PORT_NUM}`);
+  await initStorage();
   await connectToDatabase();
 });
 

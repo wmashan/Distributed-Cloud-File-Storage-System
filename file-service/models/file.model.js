@@ -17,6 +17,16 @@ const fileSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  version_key: {
+    type: String,
+    required: true,
+    index: true,
+  },
+  version: {
+    type: Number,
+    required: true,
+    default: 1,
+  },
   file_hash: {
     type: String,
     required: true,
@@ -35,6 +45,14 @@ const fileSchema = new mongoose.Schema({
     unique: true,
     sparse: true,
   },
+  backup_path: {
+    type: String,
+  },
+  backup_status: {
+    type: String,
+    enum: ["pending", "completed", "failed", "not_required"],
+    default: "pending",
+  },
   created_at: {
     type: Date,
     default: Date.now,
@@ -45,6 +63,8 @@ const fileSchema = new mongoose.Schema({
     index: { expires: 0 },
   },
 });
+
+fileSchema.index({ version_key: 1, version: 1 }, { unique: true });
 
 // Ensure a default 48-hour expiry when not provided by caller.
 fileSchema.pre("validate", function (next) {
@@ -81,6 +101,18 @@ export const findFileByShareUrl = async (share_url) => {
     file = await FilesBackup.findOne({ share_url });
   }
   return file;
+};
+
+export const findLatestVersionByKey = async (version_key) => {
+  const primary = await FilesPrimary.findOne({ version_key }).sort({ version: -1 });
+  if (primary) return primary;
+  return FilesBackup.findOne({ version_key }).sort({ version: -1 });
+};
+
+export const nextVersionForKey = async (uploader_uid, filename) => {
+  const version_key = `${uploader_uid}:${filename}`;
+  const latest = await findLatestVersionByKey(version_key);
+  return { version_key, nextVersion: latest ? latest.version + 1 : 1 };
 };
 
 export const mirrorFileToBackup = async (fileDoc) => {
