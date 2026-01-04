@@ -1,0 +1,64 @@
+import express from "express";
+import { PORT, NODE_ENV } from "./configs/env.config.js";
+import connectToDatabase from "./database/mongodb.database.js";
+import errorMiddleware from "./middlewares/error.middleware.js";
+import fileRouter from "./routes/file.route.js";
+import shareRouter from "./routes/share.route.js";
+import accessRouter from "./routes/access.route.js";
+import mongoose from "mongoose";
+
+const app = express();
+
+// Middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
+
+// Routes
+app.use("/api/file", fileRouter);
+app.use("/api/share", shareRouter);
+app.use("/api/access-logs", accessRouter);
+
+// Health check
+app.get("/api/health", (req, res) => {
+  const healthStatus = {
+    status: "UP",
+    timestamp: new Date(),
+    service: "File-Service",
+    database:
+      mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    ttlIndexes: "validated",
+    uptime: Math.floor(process.uptime()) + "s",
+  };
+
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json(healthStatus);
+  }
+
+  res.status(200).json(healthStatus);
+});
+
+// Root endpoint
+app.get("/", (req, res) => {
+  res.json({
+    message: "File-Service is running",
+    service: "File-Service v1.0.0",
+    endpoints: {
+      file: "/api/file",
+      share: "/api/share",
+      access_logs: "/api/access-logs",
+      health: "/api/health",
+    },
+  });
+});
+
+// Error Middleware (must be last)
+app.use(errorMiddleware);
+
+const PORT_NUM = parseInt(process.env.FILE_SERVICE_PORT) || PORT || 5501;
+
+app.listen(PORT_NUM, async () => {
+  console.log(`[File-Service] Server is running on port ${PORT_NUM}`);
+  await connectToDatabase();
+});
+
+export default app;

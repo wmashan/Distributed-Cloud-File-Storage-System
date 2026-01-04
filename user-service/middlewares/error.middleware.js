@@ -1,14 +1,16 @@
+/**
+ * Error handling middleware
+ */
 const errorMiddleware = (err, req, res, next) => {
-  // Preserve original status/message because they are non-enumerable on Error
   const error = {
-    statusCode: err.statusCode,
-    message: err.message,
+    statusCode: err.statusCode || 500,
+    message: err.message || "Server Error",
     ...err,
   };
 
-  console.error(err);
+  console.error("[User-Service Error]", err);
 
-  // Mongoose bad ObjectId
+  // Mongoose CastError (invalid ObjectId)
   if (err.name === "CastError") {
     error.message = `Resource not found with id of ${err.value}`;
     error.statusCode = 404;
@@ -25,10 +27,18 @@ const errorMiddleware = (err, req, res, next) => {
       .join(", ");
     error.statusCode = 400;
   }
+  // JWT errors
+  else if (err.name === "JsonWebTokenError") {
+    error.message = "Invalid token";
+    error.statusCode = 401;
+  } else if (err.name === "TokenExpiredError") {
+    error.message = "Token expired";
+    error.statusCode = 401;
+  }
 
-  res.status(error.statusCode || 500).json({
+  res.status(error.statusCode).json({
     success: false,
-    error: error.message || "Server Error",
+    error: error.message,
   });
 };
 
