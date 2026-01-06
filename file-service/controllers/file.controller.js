@@ -12,10 +12,10 @@ import {
   buildRelativePath,
   finalizePrimaryWrite,
   copyToBackup,
-  enqueueBackupCopy,
   deleteEverywhere,
   resolveReadablePath,
 } from "../services/storage.service.js";
+import { enqueueBackup } from "../services/queue.service.js";
 import { BACKUP_MODE } from "../configs/env.config.js";
 import fsp from "fs/promises";
 import fs from "fs";
@@ -36,7 +36,10 @@ export const uploadFile = async (req, res, next) => {
     }
 
     const filename = uploaded.originalname;
-    const { version_key, nextVersion } = await nextVersionForKey(uploader_uid, filename);
+    const { version_key, nextVersion } = await nextVersionForKey(
+      uploader_uid,
+      filename
+    );
 
     const file_hash = await computeFileHash(uploaded.path);
 
@@ -93,7 +96,11 @@ export const uploadFile = async (req, res, next) => {
     await mirrorFileToBackup(newFile);
 
     if (BACKUP_MODE === "async") {
-      enqueueBackupCopy(relativePath);
+      // Use the new persistent queue
+      await enqueueBackup({
+        file_id: newFile.file_id,
+        storage_path: newFile.storage_path,
+      });
     }
 
     res.status(201).json({
@@ -134,7 +141,8 @@ export const getFile = async (req, res, next) => {
     // Allow access if owner; otherwise require matching share_url token
     const isOwner = file.uploader_uid === currentUser?.uid;
     const providedShareUrl = req.query?.share_url;
-    const hasValidShare = !isOwner && providedShareUrl && providedShareUrl === file.share_url;
+    const hasValidShare =
+      !isOwner && providedShareUrl && providedShareUrl === file.share_url;
 
     if (!isOwner && !hasValidShare) {
       return res.status(403).json({
@@ -168,57 +176,61 @@ export const getFile = async (req, res, next) => {
   }
 };
 
-  /**
-   * Download file contents with primary-first, backup-fallback strategy
-   */
-  export const downloadFile = async (req, res, next) => {
-    try {
-      const { file_id } = req.params;
-      const currentUser = req.user;
+/**
+ * Download file contents with primary-first, backup-fallback strategy
+ */
+export const downloadFile = async (req, res, next) => {
+  try {
+    const { file_id } = req.params;
+    const currentUser = req.user;
 
-      const file = await findFileById(file_id);
-      if (!file) {
-        return res.status(404).json({
-          success: false,
-          error: "File not found",
-        });
-      }
-
-      const isOwner = file.uploader_uid === currentUser?.uid;
-      const providedShareUrl = req.query?.share_url;
-      const hasValidShare = !isOwner && providedShareUrl && providedShareUrl === file.share_url;
-
-      if (!isOwner && !hasValidShare) {
-        return res.status(403).json({
-          success: false,
-          error: "Access denied",
-        });
-      }
-
-      const resolved = await resolveReadablePath(file.storage_path);
-      if (!resolved) {
-        return res.status(404).json({
-          success: false,
-          error: "File content missing",
-        });
-      }
-
-      await AccessLog.create({
-        file_id: file.file_id,
-        accessed_by_uid: isOwner ? currentUser?.uid || "Owner" : "Guest",
-        access_type: "download",
+    const file = await findFileById(file_id);
+    if (!file) {
+      return res.status(404).json({
+        success: false,
+        error: "File not found",
       });
-
-      res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
-      res.setHeader("Content-Type", "application/octet-stream");
-
-      const stream = fs.createReadStream(resolved.absolutePath);
-      stream.on("error", (err) => next(err));
-      stream.pipe(res);
-    } catch (error) {
-      next(error);
     }
-  };
+
+    const isOwner = file.uploader_uid === currentUser?.uid;
+    const providedShareUrl = req.query?.share_url;
+    const hasValidShare =
+      !isOwner && providedShareUrl && providedShareUrl === file.share_url;
+
+    if (!isOwner && !hasValidShare) {
+      return res.status(403).json({
+        success: false,
+        error: "Access denied",
+      });
+    }
+
+    const resolved = await resolveReadablePath(file.storage_path);
+    if (!resolved) {
+      return res.status(404).json({
+        success: false,
+        error: "File content missing",
+      });
+    }
+
+    await AccessLog.create({
+      file_id: file.file_id,
+      accessed_by_uid: isOwner ? currentUser?.uid || "Owner" : "Guest",
+      access_type: "download",
+    });
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${file.filename}"`
+    );
+    res.setHeader("Content-Type", "application/octet-stream");
+
+    const stream = fs.createReadStream(resolved.absolutePath);
+    stream.on("error", (err) => next(err));
+    stream.pipe(res);
+  } catch (error) {
+    next(error);
+  }
+};
 
 /**
  * Delete file (owner only)
