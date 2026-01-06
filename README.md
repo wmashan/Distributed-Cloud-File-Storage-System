@@ -160,9 +160,48 @@ curl http://localhost:5501/api/health
 
 ---
 
+## API Documentation (Swagger)
+
+Interactive API documentation is available when running in development mode.
+
+- **User-Service Docs:** `http://localhost:5500/api-docs`
+- **File-Service Docs:** `http://localhost:5501/api-docs`
+
+Use these interfaces to visualize the API schema and test endpoints directly from the browser.
+
+---
+
+## Automated Testing
+
+The project includes a comprehensive suite of **Integration Tests** using `Jest` and `Supertest`.
+
+### 1. Run Tests
+
+```bash
+# Run User-Service Tests (Auth, Registration)
+cd user-service
+npm test
+
+# Run File-Service Tests (Upload, Async Backup)
+cd file-service
+npm test
+```
+
+### 2. Test Coverage
+
+- **Authentication:** Registration, Login, Token Verificaion.
+- **File Operations:** Uploads, Metadata retrieval, Health checks.
+- **Reliability:** Verifies that async background workers successfully process backup jobs.
+
+---
+
 ## Version History
 
-- **v1.2.0** (Current) - **Reliability Update**
+- **v1.3.0** (Current) - **Developer Experience Update**
+  - Added **Swagger/OpenAPI Documentation** for both services.
+  - Implemented **Automated Integration Tests** (Jest/Supertest).
+  - Improved `EADDRINUSE` handling for cleaner test runs.
+- **v1.2.0** - **Reliability Update**
   - Added **Persistent Backup Queue** (MongoDB-backed).
   - Implemented **Fault Tolerance** with automatic retries.
   - Refactored Database Architecture to use **Primary/Backup connections**.
