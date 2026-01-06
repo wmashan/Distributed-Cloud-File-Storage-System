@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
+
 import { v4 as uuidv4 } from "uuid";
+import {
+  primaryConnection,
+  backupConnection,
+} from "../database/mongodb.database.js";
 
 const fileSchema = new mongoose.Schema({
   file_id: {
@@ -76,8 +81,17 @@ fileSchema.pre("validate", function (next) {
 });
 
 // Bind the same schema to primary and backup collections.
-export const FilesPrimary = mongoose.model("FilesPrimary", fileSchema, "files_primary");
-export const FilesBackup = mongoose.model("FilesBackup", fileSchema, "files_backup");
+// Bind the same schema to primary and backup collections.
+export const FilesPrimary = primaryConnection.model(
+  "FilesPrimary",
+  fileSchema,
+  "files"
+);
+export const FilesBackup = backupConnection.model(
+  "FilesBackup",
+  fileSchema,
+  "files"
+);
 
 export const findFileById = async (file_id) => {
   let file = await FilesPrimary.findOne({ file_id });
@@ -104,7 +118,9 @@ export const findFileByShareUrl = async (share_url) => {
 };
 
 export const findLatestVersionByKey = async (version_key) => {
-  const primary = await FilesPrimary.findOne({ version_key }).sort({ version: -1 });
+  const primary = await FilesPrimary.findOne({ version_key }).sort({
+    version: -1,
+  });
   if (primary) return primary;
   return FilesBackup.findOne({ version_key }).sort({ version: -1 });
 };

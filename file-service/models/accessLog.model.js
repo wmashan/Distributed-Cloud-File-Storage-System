@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
+import { primaryConnection } from "../database/mongodb.database.js";
 
 const accessLogSchema = new mongoose.Schema(
   {
@@ -44,5 +45,5 @@ const accessLogSchema = new mongoose.Schema(
 // 7776000 seconds = 90 days
 accessLogSchema.index({ timestamp: 1 }, { expireAfterSeconds: 7776000 });
 
-const AccessLog = mongoose.model("AccessLog", accessLogSchema);
+const AccessLog = primaryConnection.model("AccessLog", accessLogSchema);
 export default AccessLog;

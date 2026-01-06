@@ -20,18 +20,28 @@ app.use("/api/share", shareRouter);
 app.use("/api/access-logs", accessRouter);
 
 // Health check
+import {
+  primaryConnection,
+  backupConnection,
+} from "./database/mongodb.database.js";
+
 app.get("/api/health", (req, res) => {
+  const primaryState = primaryConnection.readyState;
+  const backupState = backupConnection.readyState;
+
   const healthStatus = {
-    status: "UP",
+    status: primaryState === 1 && backupState === 1 ? "UP" : "DOWN",
     timestamp: new Date(),
     service: "File-Service",
-    database:
-      mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    database: {
+      primary: primaryState === 1 ? "connected" : "disconnected",
+      backup: backupState === 1 ? "connected" : "disconnected",
+    },
     ttlIndexes: "validated",
     uptime: Math.floor(process.uptime()) + "s",
   };
 
-  if (mongoose.connection.readyState !== 1) {
+  if (primaryState !== 1 || backupState !== 1) {
     return res.status(503).json(healthStatus);
   }
 
