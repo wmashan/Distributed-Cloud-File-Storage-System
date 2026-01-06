@@ -16,6 +16,11 @@ app.use(express.urlencoded({ extended: false }));
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
 
+// Swagger Documentation
+import swaggerUi from "swagger-ui-express";
+import swaggerSpec from "./configs/swagger.config.js";
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
 // Health check
 // Health check
 import {

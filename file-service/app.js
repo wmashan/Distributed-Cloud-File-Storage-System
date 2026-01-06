@@ -16,6 +16,11 @@ app.use(express.urlencoded({ extended: false }));
 
 // Routes
 app.use("/api/file", fileRouter);
+
+// Swagger Documentation
+import swaggerUi from "swagger-ui-express";
+import swaggerSpec from "./configs/swagger.config.js";
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use("/api/share", shareRouter);
 app.use("/api/access-logs", accessRouter);
 
