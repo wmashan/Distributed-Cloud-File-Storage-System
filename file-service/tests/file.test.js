@@ -67,13 +67,13 @@ describe("File Service Endpoints", () => {
 
     // Check Async Backup Job
     if (process.env.FILE_BACKUP_MODE === "async") {
-      // Wait a bit for the worker to pick it up (unless we mock the worker too?)
-      // We want to test the REAL worker.
+      // Wait for the background worker to process the job
       await new Promise((r) => setTimeout(r, 2000));
 
       const job = await BackupJob.findOne({ file_id: res.body.file.file_id });
       expect(job).toBeTruthy();
-      // It might be COMPLETED or PROCESSING depending on speed
+
+      // Job status should be tracked
       expect(["PENDING", "PROCESSING", "COMPLETED"]).toContain(job.status);
     }
   });

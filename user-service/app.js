@@ -22,7 +22,6 @@ import swaggerSpec from "./configs/swagger.config.js";
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Health check
-// Health check
 import {
   primaryConnection,
   backupConnection,
