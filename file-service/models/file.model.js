@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
+
 import { v4 as uuidv4 } from "uuid";
+import {
+  primaryConnection,
+  backupConnection,
+} from "../database/mongodb.database.js";
 
 const fileSchema = new mongoose.Schema({
   file_id: {
@@ -16,6 +21,16 @@ const fileSchema = new mongoose.Schema({
   filename: {
     type: String,
     required: true,
+  },
+  version_key: {
+    type: String,
+    required: true,
+    index: true,
+  },
+  version: {
+    type: Number,
+    required: true,
+    default: 1,
   },
   file_hash: {
     type: String,
@@ -35,6 +50,14 @@ const fileSchema = new mongoose.Schema({
     unique: true,
     sparse: true,
   },
+  backup_path: {
+    type: String,
+  },
+  backup_status: {
+    type: String,
+    enum: ["pending", "completed", "failed", "not_required"],
+    default: "pending",
+  },
   created_at: {
     type: Date,
     default: Date.now,
@@ -46,6 +69,8 @@ const fileSchema = new mongoose.Schema({
   },
 });
 
+fileSchema.index({ version_key: 1, version: 1 }, { unique: true });
+
 // Ensure a default 48-hour expiry when not provided by caller.
 fileSchema.pre("validate", function (next) {
   if (!this.expires_at) {
@@ -56,8 +81,17 @@ fileSchema.pre("validate", function (next) {
 });
 
 // Bind the same schema to primary and backup collections.
-export const FilesPrimary = mongoose.model("FilesPrimary", fileSchema, "files_primary");
-export const FilesBackup = mongoose.model("FilesBackup", fileSchema, "files_backup");
+// Bind the same schema to primary and backup collections.
+export const FilesPrimary = primaryConnection.model(
+  "FilesPrimary",
+  fileSchema,
+  "files"
+);
+export const FilesBackup = backupConnection.model(
+  "FilesBackup",
+  fileSchema,
+  "files"
+);
 
 export const findFileById = async (file_id) => {
   let file = await FilesPrimary.findOne({ file_id });
@@ -81,6 +115,20 @@ export const findFileByShareUrl = async (share_url) => {
     file = await FilesBackup.findOne({ share_url });
   }
   return file;
+};
+
+export const findLatestVersionByKey = async (version_key) => {
+  const primary = await FilesPrimary.findOne({ version_key }).sort({
+    version: -1,
+  });
+  if (primary) return primary;
+  return FilesBackup.findOne({ version_key }).sort({ version: -1 });
+};
+
+export const nextVersionForKey = async (uploader_uid, filename) => {
+  const version_key = `${uploader_uid}:${filename}`;
+  const latest = await findLatestVersionByKey(version_key);
+  return { version_key, nextVersion: latest ? latest.version + 1 : 1 };
 };
 
 export const mirrorFileToBackup = async (fileDoc) => {

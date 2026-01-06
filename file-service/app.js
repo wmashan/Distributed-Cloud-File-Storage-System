@@ -6,6 +6,7 @@ import fileRouter from "./routes/file.route.js";
 import shareRouter from "./routes/share.route.js";
 import accessRouter from "./routes/access.route.js";
 import mongoose from "mongoose";
+import { initStorage } from "./services/storage.service.js";
 
 const app = express();
 
@@ -19,18 +20,28 @@ app.use("/api/share", shareRouter);
 app.use("/api/access-logs", accessRouter);
 
 // Health check
+import {
+  primaryConnection,
+  backupConnection,
+} from "./database/mongodb.database.js";
+
 app.get("/api/health", (req, res) => {
+  const primaryState = primaryConnection.readyState;
+  const backupState = backupConnection.readyState;
+
   const healthStatus = {
-    status: "UP",
+    status: primaryState === 1 && backupState === 1 ? "UP" : "DOWN",
     timestamp: new Date(),
     service: "File-Service",
-    database:
-      mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    database: {
+      primary: primaryState === 1 ? "connected" : "disconnected",
+      backup: backupState === 1 ? "connected" : "disconnected",
+    },
     ttlIndexes: "validated",
     uptime: Math.floor(process.uptime()) + "s",
   };
 
-  if (mongoose.connection.readyState !== 1) {
+  if (primaryState !== 1 || backupState !== 1) {
     return res.status(503).json(healthStatus);
   }
 
@@ -56,9 +67,17 @@ app.use(errorMiddleware);
 
 const PORT_NUM = parseInt(process.env.FILE_SERVICE_PORT) || PORT || 5501;
 
+import { startWorker } from "./services/queue.service.js";
+
 app.listen(PORT_NUM, async () => {
   console.log(`[File-Service] Server is running on port ${PORT_NUM}`);
+  await initStorage();
   await connectToDatabase();
+
+  // Start the persistent backup worker
+  if (process.env.FILE_BACKUP_MODE !== "sync") {
+    startWorker();
+  }
 });
 
 export default app;

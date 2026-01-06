@@ -65,4 +65,6 @@ typings/
 # Apple File System
 .DS_Store
 
-
+# File Storage
+/storage
+/file-backup

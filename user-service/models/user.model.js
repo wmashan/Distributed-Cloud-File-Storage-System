@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
+
 import { v4 as uuidv4 } from "uuid";
+import {
+  primaryConnection,
+  backupConnection,
+} from "../database/mongodb.database.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -38,16 +43,16 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-export const UsersPrimary = mongoose.model(
+export const UsersPrimary = primaryConnection.model(
   "UsersPrimary",
   userSchema,
-  "users_primary"
+  "users"
 );
 
-export const UsersBackup = mongoose.model(
+export const UsersBackup = backupConnection.model(
   "UsersBackup",
   userSchema,
-  "users_backup"
+  "users"
 );
 
 export const findUser = async (query) => {
@@ -73,11 +78,10 @@ export const mirrorUserToBackup = async (userDoc) => {
 };
 
 export const upsertUserEverywhere = async (uid, updateData) => {
-  const updated = await UsersPrimary.findOneAndUpdate(
-    { uid },
-    updateData,
-    { new: true, upsert: true }
-  );
+  const updated = await UsersPrimary.findOneAndUpdate({ uid }, updateData, {
+    new: true,
+    upsert: true,
+  });
 
   await mirrorUserToBackup(updated);
   return updated;
