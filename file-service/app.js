@@ -68,16 +68,19 @@ app.use(errorMiddleware);
 const PORT_NUM = parseInt(process.env.FILE_SERVICE_PORT) || PORT || 5501;
 
 import { startWorker } from "./services/queue.service.js";
+import { fileURLToPath } from "url";
 
-app.listen(PORT_NUM, async () => {
-  console.log(`[File-Service] Server is running on port ${PORT_NUM}`);
-  await initStorage();
-  await connectToDatabase();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  app.listen(PORT_NUM, async () => {
+    console.log(`[File-Service] Server is running on port ${PORT_NUM}`);
+    await initStorage();
+    await connectToDatabase();
 
-  // Start the persistent backup worker
-  if (process.env.FILE_BACKUP_MODE !== "sync") {
-    startWorker();
-  }
-});
+    // Start the persistent backup worker
+    if (process.env.FILE_BACKUP_MODE !== "sync") {
+      startWorker();
+    }
+  });
+}
 
 export default app;
