@@ -16,7 +16,11 @@ app.use(express.urlencoded({ extended: false }));
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
 
-// Health check
+// Swagger Documentation
+import swaggerUi from "swagger-ui-express";
+import swaggerSpec from "./configs/swagger.config.js";
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
 // Health check
 import {
   primaryConnection,
@@ -63,9 +67,13 @@ app.use(errorMiddleware);
 
 const PORT_NUM = parseInt(process.env.USER_SERVICE_PORT) || PORT || 5500;
 
-app.listen(PORT_NUM, async () => {
-  console.log(`[User-Service] Server is running on port ${PORT_NUM}`);
-  await connectToDatabase();
-});
+import { fileURLToPath } from "url";
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  app.listen(PORT_NUM, async () => {
+    console.log(`[User-Service] Server is running on port ${PORT_NUM}`);
+    await connectToDatabase();
+  });
+}
 
 export default app;

@@ -24,8 +24,6 @@ export const enqueueBackup = async (fileData) => {
     );
   } catch (error) {
     console.error("[Queue-Service] Failed to enqueue job:", error);
-    // In a real system, you might want to alert here.
-    // The Primary file is safe, so we accept the risk of no backup for this specific failure.
   }
 };
 
